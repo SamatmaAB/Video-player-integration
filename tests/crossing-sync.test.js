@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ServerClock, SnapshotBuffer } from '../public/common/snapshot-timeline.js';
 import { interpolateCrossing } from '../public/crossing/presentation.js';
+import { wallLimits } from '../server/crossing/wall.js';
 
 const packet = (tick, time, extra = {}) => ({
   session: 'crossing',
@@ -49,5 +50,45 @@ describe('crossing presentation time', () => {
     expect(buffer.bracket(1000).left.epoch).toBe(2);
     for (let i = 4; i < 70; i++) buffer.push(packet(i, 810 + i * 10, { epoch: 2 }));
     expect(buffer.frames).toHaveLength(48);
+  });
+
+  it('places separate displays on the same frame grid and obeys the wall limit', () => {
+    const a = new SnapshotBuffer({ delay: 235, frameStep: 1000 / 60 });
+    const b = new SnapshotBuffer({ delay: 235, frameStep: 1000 / 60 });
+    for (const timeline of [a, b]) {
+      timeline.push(packet(1, 100));
+      timeline.push(packet(2, 200));
+    }
+    expect(a.bracket(399).time).toBe(b.bracket(400).time);
+    const limited = a.bracket(600, 178);
+    expect(limited.time).toBeLessThanOrEqual(178);
+    expect(a.bracket(600, 155).time).toBe(limited.time);
+  });
+
+  it('lets responsive displays catch up when a peer misses its frame budget', () => {
+    const buffer = new SnapshotBuffer({ delay: 135, maxHold: 50 });
+    buffer.push(packet(1, 100));
+    buffer.push(packet(2, 150));
+    buffer.push(packet(3, 200));
+    expect(buffer.bracket(350, 110).target).toBe(165);
+    expect(buffer.bracket(350, 180).target).toBe(180);
+    expect(buffer.bracket(350, 250).target).toBe(215);
+  });
+
+  it('limits the lead over live displays and releases stale participants', () => {
+    const displays = [
+      ['center', { time: 1100, received: 1400 }],
+      ['left', { time: 910, received: 1320 }],
+      ['right', { time: 450, received: 500 }]
+    ];
+    expect(wallLimits(displays, 1500)).toEqual([
+      { id: 'right', limit: 525 },
+      { id: 'left', limit: 985 }
+    ]);
+    expect(wallLimits(displays, 1710)).toEqual([
+      { id: 'left', limit: 985 },
+      { id: 'center', limit: 1175 }
+    ]);
+    expect(wallLimits(displays, 2530)).toEqual([]);
   });
 });

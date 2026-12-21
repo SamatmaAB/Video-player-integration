@@ -29,8 +29,10 @@ export class ServerClock {
 }
 
 export class SnapshotBuffer {
-  constructor({ delay = PRESENTATION_DELAY_MS } = {}) {
+  constructor({ delay = PRESENTATION_DELAY_MS, frameStep = 0, maxHold = Infinity } = {}) {
     this.delay = delay;
+    this.frameStep = frameStep;
+    this.maxHold = maxHold;
     this.frames = [];
     this.session = undefined;
     this.epoch = -1;
@@ -63,9 +65,12 @@ export class SnapshotBuffer {
     return true;
   }
 
-  bracket(serverTime) {
+  bracket(serverTime, limit = Infinity) {
     if (!Number.isFinite(serverTime)) return null;
-    this.target = Math.max(this.target, serverTime - this.delay);
+    const scheduled = serverTime - this.delay;
+    let target = Math.max(scheduled - this.maxHold, Math.min(scheduled, limit));
+    if (this.frameStep) target = Math.floor(target / this.frameStep) * this.frameStep;
+    this.target = Math.max(this.target, target);
     // Keep the earlier frame for interpolation and discard frames already played.
     while (this.frames.length > 1 && this.frames[1].time <= this.target) this.frames.shift();
     const [left, right] = this.frames;

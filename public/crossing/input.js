@@ -1,4 +1,4 @@
-const neutral = () => ({ x: 0, z: 0, block: false });
+const neutral = () => ({ x: 0, z: 0, block: false, sprint: false });
 
 export function createControls(socket, report) {
   const key = 'last-crossing-seat';
@@ -53,7 +53,10 @@ export function createControls(socket, report) {
 const COMBAT = {
   KeyJ: 'light',
   KeyK: 'heavy',
-  Space: 'dodge',
+  KeyL: 'thrust',
+  KeyI: 'crescent',
+  Space: 'jump',
+  KeyC: 'dodge',
   KeyE: 'interact',
   KeyQ: 'heal'
 };
@@ -68,6 +71,7 @@ const TRACKED = new Set([
   'ArrowDown',
   'ShiftLeft',
   'ShiftRight',
+  'KeyH',
   'Enter',
   'Escape',
   ...Object.keys(COMBAT)
@@ -79,7 +83,10 @@ export function keyboard(controls, phase) {
   function refresh() {
     controls.intent.x = active('KeyD', 'ArrowRight') - active('KeyA', 'ArrowLeft');
     controls.intent.z = active('KeyS', 'ArrowDown') - active('KeyW', 'ArrowUp');
-    controls.intent.block = Boolean(active('ShiftLeft', 'ShiftRight'));
+    const shift = Boolean(active('ShiftLeft', 'ShiftRight'));
+    const moving = Boolean(controls.intent.x || controls.intent.z);
+    controls.intent.block = down.has('KeyH') || (shift && !moving);
+    controls.intent.sprint = shift && moving;
   }
   addEventListener('keydown', (event) => {
     if (
@@ -94,9 +101,11 @@ export function keyboard(controls, phase) {
     )
       return;
     event.preventDefault();
+    const wasBlocking = controls.intent.block;
     down.add(event.code);
     refresh();
     if (event.repeat) return;
+    if (!wasBlocking && controls.intent.block) controls.action('block');
     if (event.code === 'Enter') controls.command('start');
     if (event.code === 'Escape') controls.command(phase() === 'paused' ? 'resume' : 'pause');
     if (COMBAT[event.code]) controls.action(COMBAT[event.code]);

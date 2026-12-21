@@ -1,4 +1,5 @@
 import { createControls, keyboard } from '../input.js';
+import { routePrompt } from '../presentation.js';
 
 const $ = (id) => document.getElementById(id);
 const socket = /** @type {any} */ (window).io('/crossing', { autoConnect: false });
@@ -20,6 +21,10 @@ const controls = createControls(socket, (ready, report) => {
 keyboard(controls, () => phase);
 socket.on('snapshot', (frame) => {
   phase = frame.phase;
+  $('combat-cue').hidden = phase !== 'running' || !frame.counter;
+  const prompt = phase === 'running' ? routePrompt(frame, 'Interact') : '';
+  $('route-prompt').hidden = !prompt;
+  if ($('route-prompt').textContent !== prompt) $('route-prompt').textContent = prompt;
   $('objective').textContent =
     phase === 'fallen' ? 'You fell' : phase === 'won' ? 'The road is open' : frame.objective;
   $('hp').textContent = String(frame.player.hp);
@@ -36,9 +41,18 @@ const block = $('block');
 block.addEventListener('pointerdown', (event) => {
   block.setPointerCapture(event.pointerId);
   controls.intent.block = true;
+  controls.action('block');
 });
 block.addEventListener('lostpointercapture', () => {
   controls.intent.block = false;
+});
+const sprint = $('sprint');
+sprint.addEventListener('pointerdown', (event) => {
+  sprint.setPointerCapture(event.pointerId);
+  controls.intent.sprint = true;
+});
+sprint.addEventListener('lostpointercapture', () => {
+  controls.intent.sprint = false;
 });
 
 const stick = $('stick');

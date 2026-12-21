@@ -1,8 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { Crossing, idleInput, readInput, TICK_HZ } from './simulation.js';
+import { wallLimits } from './wall.js';
 
-const ACTIONS = new Set(['light', 'heavy', 'dodge', 'interact', 'heal']);
+const ACTIONS = new Set([
+  'light',
+  'heavy',
+  'thrust',
+  'crescent',
+  'dodge',
+  'jump',
+  'interact',
+  'heal',
+  'block'
+]);
 
 export function attachCrossing(io) {
   const game = new Crossing(randomUUID());
@@ -12,6 +23,8 @@ export function attachCrossing(io) {
   let last = performance.now();
   let stamp = last;
   let debt = 0;
+  let recent = [];
+  const displayProgress = new Map();
   const snapshot = () => game.snapshot(stamp, Boolean(seat?.socket));
 
   const timer = setInterval(() => {
@@ -35,14 +48,36 @@ export function attachCrossing(io) {
     if (!stepped) return;
     const state = snapshot();
     namespace.to('displays').volatile.emit('snapshot', state);
+    if (recent.at(-1)?.epoch !== state.epoch) {
+      recent = [];
+      displayProgress.clear();
+    }
+    namespace.to('wall').volatile.emit('snapshot', {
+      ...state,
+      history: recent.slice(),
+      wallLimits: wallLimits(displayProgress, now)
+    });
+    recent.push(state);
+    if (recent.length > 2) recent.shift();
     if (status) namespace.to('controllers').volatile.emit('snapshot', state);
   }, interval / 2);
   timer.unref();
 
   namespace.on('connection', (socket) => {
-    socket.join(socket.handshake.query.view === 'display' ? 'displays' : 'controllers');
+    const display = socket.handshake.query.view === 'display';
+    const wall = display && socket.handshake.query.wall === '1';
+    socket.join(wall ? 'wall' : display ? 'displays' : 'controllers');
     const ownsSeat = () => seat?.socket === socket.id;
     socket.emit('snapshot', snapshot());
+    if (wall) {
+      socket.on('wall-presented', (time, epoch) => {
+        const now = performance.now();
+        if (epoch === game.epoch && typeof time === 'number' && time > now - 2200 && time <= now) {
+          displayProgress.set(socket.id, { time, received: now });
+        }
+      });
+      socket.on('wall-hidden', () => displayProgress.delete(socket.id));
+    }
     socket.on('clock', (reply) => {
       if (typeof reply === 'function') reply(performance.now());
     });
@@ -90,6 +125,7 @@ export function attachCrossing(io) {
       seat.requests.length = 0;
     });
     socket.on('disconnect', () => {
+      displayProgress.delete(socket.id);
       if (!ownsSeat()) return;
       seat.socket = null;
       seat.requests.length = 0;

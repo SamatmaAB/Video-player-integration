@@ -14,6 +14,10 @@
       <h1>Swordsman</h1>
       <p id="status" role="status">Connecting…</p>
       <p id="objective"></p>
+      <p id="route-prompt" hidden></p>
+      <p id="combat-cue" class="combat-cue" role="status" hidden>
+        Perfect parry · tap Slash to riposte
+      </p>
       <div class="vital">
         <span>Health</span><meter id="health" value="100" min="0" max="100"></meter
         ><small id="hp">100</small>
@@ -31,15 +35,17 @@
         <div class="combat">
           <button data-action="light" type="button">Slash</button>
           <button data-action="heavy" type="button">Heavy</button>
+          <button data-action="thrust" type="button">Thrust</button>
+          <button data-action="crescent" type="button">Crescent</button>
           <button id="block" type="button">Block</button>
           <button data-action="dodge" type="button">Dodge</button>
-          <button data-action="interact" type="button">Shrine</button>
+          <button data-action="jump" type="button">Jump</button>
+          <button id="sprint" type="button">Sprint</button>
+          <button data-action="interact" type="button">Interact</button>
           <button data-action="heal" type="button">Flask</button>
         </div>
       </div>
-      <p class="guide">
-        WASD move · J slash · K heavy · Shift block · Space dodge · E shrine · Q flask
-      </p>
+      <p class="guide">Tap Block as the enemy's tell brightens, then tap Slash to riposte.</p>
     </main>
   </body>
 </html>

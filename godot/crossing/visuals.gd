@@ -46,7 +46,7 @@ func _block(x: float, y: float, z: float, size: Vector3, color: String, turn := 
 	_tiles[color].append(Transform3D(matrix, Vector3(x, y, z)))
 
 
-func build(root: Node3D) -> Dictionary:
+func build(root: Node3D, floors: Array, walls: Array) -> Dictionary:
 	_root = root
 	var picture := QuadMesh.new()
 	picture.size = Vector2(455, 151.7)
@@ -72,34 +72,42 @@ func build(root: Node3D) -> Dictionary:
 	blue.rotation_degrees = Vector3(-29, 151, 0)
 	root.add_child(blue)
 
-	# Three built sections share one walkable deck and the same baseline.
-	_block(-22, -0.58, 0.16, Vector3(33, 1.08, 8.15), "#434c49")
-	_block(5.0, -0.52, 0.13, Vector3(21, 0.96, 7.0), "#4f564b")
-	_block(24, -0.71, 0, Vector3(23, 1.40, 4.68), "#43494a")
-	for i in range(73):
-		var x := float(i) - 37.0
-		var bridge := x >= 13.5
-		for lane in range(-2 if bridge else -3, 3 if bridge else 4):
-			var tones := ["#737a72", "#817e71", "#7b7c73", "#888677", "#6f776e"]
-			var shade: String = tones[posmod(i * 11 + lane * 19, tones.size())]
-			var z := float(lane) + (0.16 if i % 2 else 0.0)
-			_block(x, -0.042, z, Vector3(0.968, 0.11, 0.955), shade)
-		if bridge and i % 2 == 0:
-			for side in [-1.0, 1.0]:
-				_block(x, .32, side * 2.14, Vector3(1.97, .68 if side < 0 else .48, .37), "#68716e")
-				_block(x, .71 if side < 0 else .51, side * 2.14, Vector3(1.96, .11, .49), "#a9a29a")
-		if not bridge and i % 3 == 0:
-			_block(x, -0.25, 3.9, Vector3(2.94, .37, .31), "#626c62")
-			_block(x, -0.6, -3.6, Vector3(2.94, 1.15, .44), "#666f69")
+	for floor: Dictionary in floors:
+		var span := Vector2(float(floor.right - floor.left), float(floor.front - floor.back))
+		var center := Vector2(float(floor.left + floor.right), float(floor.back + floor.front)) / 2.0
+		_block(center.x, -.035 - float(floor.depth) / 2.0, center.y,
+			Vector3(span.x, float(floor.depth), span.y), floor.color)
+		var columns := ceili(span.x)
+		var rows := ceili(span.y)
+		var tile := Vector2(span.x / columns, span.y / rows)
+		var tones := ["#737a72", "#817e71", "#7b7c73", "#888677", "#6f776e"]
+		if floor.front > 6.0 and floor.back >= 4.0:
+			tones = ["#75657f", "#7c718a", "#726675", "#91809b"]
+		elif floor.left >= 50:
+			tones = ["#707783", "#858b96", "#7a8191", "#8b8f99"]
+		elif floor.left >= 32:
+			tones = ["#766977", "#857080", "#867581", "#736a73"]
+		for column in range(columns):
+			for row in range(rows):
+				var shade: String = tones[posmod(column * 11 + row * 19, tones.size())]
+				_block(float(floor.left) + (column + .5) * tile.x, -.043,
+					float(floor.back) + (row + .5) * tile.y,
+					Vector3(tile.x - .036, .097, tile.y - .036), shade)
+	for wall: Dictionary in walls:
+		if wall.has("detail"):
+			continue
+		_block(wall.x, float(wall.height) / 2.0, wall.z,
+			Vector3(wall.length, wall.height, wall.width), wall.color)
+		_block(wall.x, wall.height, wall.z, Vector3(wall.length, .105, wall.width), "#a49c96")
 
 	# Layered cliff shoulders, bridge piers, and the lower river.
-	for x in [-32.0, -27.0, -15.0, 1.0, 9.0, 34.0]:
+	for x in [-32.0, -27.0, -15.0, 1.0, 9.0, 34.0, 41.5, 48.0, 52.5, 60.0, 68.0]:
 		_block(x, -8.4, -.85, Vector3(6.6, 14.9, 4.95), "#354844", x * .02)
 	for x in [14.2, 22.7, 30.5]:
 		_block(x, -6.5, .0, Vector3(1.55, 12, 3.8), "#47524f")
 		for y in [-2.5, -5.0, -8.0]:
 			_block(x, y, 0, Vector3(1.9, 0.38, 4.05), "#63746b")
-	_block(16, -14.2, -6, Vector3(84, .35, 34), "#426f76", -.1)
+	_block(16, -14.2, -6, Vector3(126, .35, 34), "#426f76", -.1)
 
 	# Courtyard wall and repeated arrow-slit alcoves.
 	for i in range(11):
@@ -145,9 +153,21 @@ func build(root: Node3D) -> Dictionary:
 		_block(x, .13, z, Vector3(.19, .31, .32), "#758058", i * 0.49)
 		_block(x + .21, .16, z + .19, Vector3(.12, .23, .17), "#8c9164", i * .73)
 
+	# Lantern Keep has a walled yard. The summit is an exposed colonnade.
+	for x in [34.6, 39.0, 44.1, 48.2]:
+		_block(x, 2.14, -4.05, Vector3(1.18, 4.27, 1.14), "#756170")
+		_block(x, 4.3, -4.05, Vector3(1.42, .23, 1.4), "#ad958b")
+	for x in [52.0, 56.2, 60.0, 64.0, 68.0]:
+		_block(x, 1.7, -2.23, Vector3(.51, 3.4, .45), "#8794a5")
+		_block(x, 3.43, -2.23, Vector3(.76, .21, .65), "#c0c8cd")
+		_block(x, -4.6, .14, Vector3(1.24, 8.1, 3.9), "#4d586b")
+	for x in [33.7, 51.0]:
+		_block(x, .04, -.15, Vector3(1.40, .08, 1.5), "#8e8868")
+		_block(x, .56, -1.43, Vector3(.5, 1.1, .46), "#a48d77")
+
 	for color in _tiles:
 		var transforms: Array = _tiles[color]
-		var batch := Batch.new(root, _cube, paint(color), AABB(Vector3(-55, -20, -30), Vector3(110, 36, 65)))
+		var batch := Batch.new(root, _cube, paint(color), AABB(Vector3(-55, -20, -30), Vector3(143, 36, 65)))
 		batch.begin(transforms.size())
 		for transform: Transform3D in transforms:
 			batch.append(transform)
@@ -175,23 +195,24 @@ func build(root: Node3D) -> Dictionary:
 			canopy.scale = Vector3(2.5, 2.03, 1.65)
 
 	var banners: Array[Node3D] = []
-	for x in [-24.5, -3.1, 29.5, 34.1]:
-		var z := -2.98 if x < 0 else -1.52
+	for x in [-24.5, -3.1, 29.5, 34.1, 39.0, 44.1, 48.2, 56.2, 64.0]:
+		var z := -3.43 if x > 35 and x < 50 else (-2.98 if x < 0 else -1.89)
 		box(root, Vector3(1.32, .083, .09), paint("#9c8461"), Vector3(x, 4.0, z))
 		var flag := Node3D.new()
 		flag.position = Vector3(x, 3.99, z)
 		root.add_child(flag)
-		box(flag, Vector3(.92, 1.68, .048), paint("#833f3d"), Vector3(0, -.86, 0))
+		var banner_color := "#404b76" if x > 50 else ("#68415f" if x > 35 else "#833f3d")
+		box(flag, Vector3(.92, 1.68, .048), paint(banner_color), Vector3(0, -.86, 0))
 		box(flag, Vector3(.075, 1.46, .05), paint("#d6a262"), Vector3(0, -.82, .025))
 		box(flag, Vector3(.91, .085, .05), paint("#c99963"), Vector3(0, -1.59, .025))
 		banners.append(flag)
 
 	var lamps: Array[Node3D] = []
-	for x in [-28.2, -19.1, -9.7, 1.0, 11.7, 18.7, 27.6, 33.0]:
-		var z := -2.96 if x < 14.0 else -2.02
+	for x in [-28.2, -19.1, -9.7, 1.0, 11.7, 18.7, 27.6, 33.0, 36.2, 40.8, 43.6, 47.5, 51.0, 57.8, 64.8, 68.3]:
+		var z := -2.96 if x < 14.0 or (x > 32.5 and x < 50.0) else -2.02
 		box(root, Vector3(.17, 1.55, .17), paint("#484741"), Vector3(x, .77, z))
 		box(root, Vector3(.31, .20, .31), paint("#856b54"), Vector3(x, 1.55, z))
-		var flame := mesh(root, leaf, paint("#f4ac64", true), Vector3(x, 1.74, z))
+		var flame := mesh(root, leaf, paint("#9cd9fe" if x >= 50 else "#f4ac64", true), Vector3(x, 1.74, z))
 		flame.scale = Vector3(.25, .47, .25)
 		lamps.append(flame)
 	var glow := OmniLight3D.new()
@@ -201,19 +222,37 @@ func build(root: Node3D) -> Dictionary:
 	glow.omni_range = 5.4
 	root.add_child(glow)
 
-	var gates: Array[Node3D] = []
-	for x in [-2.45, 31.1]:
-		var gate := Node3D.new()
-		gate.position.x = x
-		root.add_child(gate)
-		var iron := paint("#6d6560")
-		for z in range(-4, 5):
-			box(gate, Vector3(.095, 2.85, .095), iron, Vector3(0, 1.5, float(z) * .45))
-		for y in [.44, 1.54, 2.6]:
-			box(gate, Vector3(.20, .10, 4.1), iron, Vector3(0, y, 0))
-		gates.append(gate)
+	return {"banners": banners, "lamps": lamps}
 
-	return {"banners": banners, "lamps": lamps, "gates": gates}
+
+static func landmark(root: Node3D, at: Vector3, summit: bool) -> MeshInstance3D:
+	var stone := paint("#7d728b" if not summit else "#a29877")
+	var iron := paint("#49404d")
+	var height := 2.35 if summit else 1.32
+	box(root, Vector3(.78, .18, .78), stone, at + Vector3(0, .1, 0))
+	box(root, Vector3(.26, height, .26), stone, at + Vector3(0, height / 2.0, 0))
+	box(root, Vector3(.6, .13, .6), iron, at + Vector3(0, height, 0))
+	var fire := mesh(root, faceted(7, 3), paint("#d4a7fc", true), at + Vector3(0, height + .31, 0))
+	fire.scale = Vector3(.48, .60, .48)
+	return fire
+
+
+static func make_gate(root: Node3D, x: float, width: float) -> Node3D:
+	var gate := Node3D.new()
+	gate.position.x = x
+	root.add_child(gate)
+	var stone := paint("#9b9090" if x > 34 else "#898573")
+	var iron := paint("#4e4a54")
+	var bars := ceili(width / .48)
+	for i in range(bars):
+		var z := ((i + .5) / bars - .5) * width
+		box(gate, Vector3(.10, 2.85, .10), iron, Vector3(0, 1.5, z))
+	for y in [.44, 1.54, 2.63]:
+		box(gate, Vector3(.20, .10, width), iron, Vector3(0, y, 0))
+	for side in [-1.0, 1.0]:
+		box(root, Vector3(.95, 3.15, .58), stone, Vector3(x, 1.57, side * (width / 2.0 + .19)))
+	box(root, Vector3(1.08, .29, width + .92), stone, Vector3(x, 3.19, 0))
+	return gate
 
 
 static func tone(frequency: float, end_frequency: float, duration: float, roughness: float) -> AudioStreamWAV:

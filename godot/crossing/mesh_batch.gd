@@ -4,8 +4,9 @@ var _instances := MultiMesh.new()
 var _used := 0
 
 
-func _init(parent: Node3D, geometry: Mesh, paint: Material, bounds: AABB) -> void:
+func _init(parent: Node3D, geometry: Mesh, paint: Material, bounds: AABB, tinted := false) -> void:
 	_instances.transform_format = MultiMesh.TRANSFORM_3D
+	_instances.use_colors = tinted
 	_instances.mesh = geometry
 	_instances.custom_aabb = bounds
 	_instances.instance_count = 16
@@ -22,8 +23,10 @@ func begin(capacity: int) -> void:
 	_used = 0
 
 
-func append(transform: Transform3D) -> void:
+func append(transform: Transform3D, tint := Color.WHITE) -> void:
 	_instances.set_instance_transform(_used, transform)
+	if _instances.use_colors:
+		_instances.set_instance_color(_used, tint)
 	_used += 1
 
 

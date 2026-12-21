@@ -3,7 +3,13 @@ import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { testCrossing, testCrossingController, testCrossingResize } from './test-crossing-flow.mjs';
+import {
+  testCrossing,
+  testCrossingController,
+  testCrossingPanorama,
+  testCrossingResize,
+  testCrossingWall
+} from './test-crossing-flow.mjs';
 
 const output = resolve(process.env.GODOT_TEST_OUTPUT || '.local-godot/browser');
 const port = Number(process.env.GODOT_TEST_PORT || 43874);
@@ -455,6 +461,14 @@ try {
   try {
     if (mode === 'crossing-resize') {
       await runRig(3, () => testCrossingResize({ open, until }));
+    } else if (mode === 'crossing-panorama') {
+      await runRig(3, () => testCrossingPanorama({ open, until, output }));
+    } else if (mode === 'crossing-wall') {
+      const responsive = process.argv[3] === 'responsiveness';
+      const runs = responsive || process.argv[3] === 'compare' ? [true, false] : [false];
+      for (const baseline of runs) {
+        await runRig(3, () => testCrossingWall({ open, until, delay, baseline, responsive }));
+      }
     } else if (mode === 'crossing-controller') {
       await runRig(1, () => testCrossingController({ open, until }));
     } else if (mode === 'crossing') {

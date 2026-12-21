@@ -13,6 +13,7 @@
     <main class="game-panel">
       <canvas id="arena" aria-label="The Last Crossing fortress"></canvas>
       <header id="hud" class="hud" hidden>
+        <span id="route-chapter" class="chapter"></span>
         <strong id="objective"></strong>
         <div class="vital">
           <span>Health</span><meter id="health" value="100" min="0" max="100"></meter
@@ -22,26 +23,33 @@
           <span>Stamina</span><meter id="stamina" value="100" min="0" max="100"></meter
           ><small id="flasks"></small>
         </div>
+        <p id="combat-cue" class="combat-cue" hidden>Perfect parry · quick strike to riposte</p>
+        <p id="route-prompt" class="combat-cue" hidden></p>
       </header>
       <section id="briefing" class="briefing" hidden>
         <span class="chapter">A mountain passage</span>
         <h1 id="title">The Last<br />Crossing</h1>
         <p id="briefing-text">
-          The pass is sealed. Reach the shrine, defeat the gate captain, and open the road.
+          Three villages have gone dark. Follow the mountain pass and find out why the summit beacon
+          was left unlit.
         </p>
         <div class="launch">
           <button type="button" id="begin" hidden>Begin crossing</button>
           <a id="take" href="?screen=1&amp;play=1">Play on this screen</a>
           <a id="controller" href="./controller/" target="_blank" rel="noopener">Open controller</a>
+          <a id="panorama" href="?panorama=1" hidden>One-window panorama</a>
         </div>
         <p id="controls" class="guide" hidden>
-          WASD move · J slash · K heavy<br />Shift block · Space dodge · E shrine · Q flask
+          WASD move · J slash · K heavy<br />L thrust · I wide crescent<br />
+          Space jump · C dodge · Shift + move sprint<br />
+          H or stationary Shift block · E shrine · Q flask
         </p>
       </section>
       <div id="boss" class="boss" hidden>
-        <span>Gate Captain</span><meter id="captain" min="0" max="164" value="164"></meter>
+        <span id="boss-name"></span><meter id="boss-health" min="0" max="1" value="1"></meter>
       </div>
       <p id="notice" role="status" class="notice">Loading the crossing…</p>
+      <p id="story" class="story" hidden></p>
       <p id="pilot" role="status" class="pilot"></p>
       <button id="sound" class="sound" type="button" aria-pressed="false">Sound off</button>
     </main>

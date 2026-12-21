@@ -1,6 +1,6 @@
 # The Last Crossing · Liquid Galaxy Web Starter Kit
 
-**The Last Crossing** is a single-player 2.5D sword RPG that runs in the browser across one, three, or five displays. Follow an authored mountain pass from the lookout to a guarded courtyard, rest at the shrine, and cross the bridge to face the gate captain. The run ends when you walk through the opened gate.
+**The Last Crossing** is a single-player 2.5D sword RPG that runs in the browser across one, three, or five displays. Clear four connected chapters through the courtyard, Captain’s Bridge, Lantern Keep, and the Summit Gate. Defeat the warden to open the mountain pass.
 
 The game uses **Godot 4 and GDScript** for the 3D world, camera, characters, animation, effects, and audio. **Node.js** runs the authoritative game simulation. **Express** serves the browser game and touch controller, and **Socket.IO** carries input, state, and clock synchronization. Each display renders a slice of the same perspective camera view. The current installation uses one browser window and one Godot canvas per panel.
 
@@ -36,6 +36,8 @@ The build script checks the editor version and exports a **single-threaded relea
 
 ## Set up the displays
 
+On one computer, [open the panoramic view](http://localhost:3000/crossing/?panorama=1&play=1) and maximize that window. One Godot instance draws the whole view, so there are no browser-to-browser frame differences inside the panorama. It fills the window by default. Add `&fit=portrait` to retain the full configured array aspect ratio. The simulation and input still use the server.
+
 Use **separate visible browser windows**, place them left to right by screen ID, and open only one window with `play=1` for keyboard control. The following links assume the server is running on port 3000.
 
 | Rig | Open in left-to-right order |
@@ -45,7 +47,7 @@ Use **separate visible browser windows**, place them left to right by screen ID,
 | 5 screens | [Screen 1](http://localhost:3000/crossing/?screen=1) · [Screen 2](http://localhost:3000/crossing/?screen=2) · [Screen 3 · controls](http://localhost:3000/crossing/?screen=3&play=1) · [Screen 4](http://localhost:3000/crossing/?screen=4) · [Screen 5](http://localhost:3000/crossing/?screen=5) |
 
 - **Physical portrait panels.** The default `fit=portrait` preserves each panel's configured 1080 × 1920 aspect ratio. The browser fits the image inside the window, which can leave margins.
-- **Desktop windows.** Append `&fit=window` to every URL to fill each window. Godot recalculates the projection on resize. Use matching viewport aspect ratios and align the windows vertically so their adjoining edges show corresponding parts of the scene.
+- **Desktop windows.** Append `&fit=window` to every URL to fill each window. At full scale the backing canvas uses the display’s device pixel ratio for sharper rendering on high-DPI screens. Godot recalculates the projection on resize. Use matching viewport aspect ratios and align the windows vertically so their adjoining edges show corresponding parts of the scene.
 - **Render scale.** Append `&scale=0.5` to reduce GPU load when several windows share a computer. This uses half the rendering resolution along each axis without changing the panel's framing. The supported scales are `0.25`, `0.5`, and `1`. The default is `1`.
 - **Touch controller.** Open the display URLs without `play=1`, then open [the controller](http://localhost:3000/crossing/controller/) and claim the swordsman there. On a phone, use the rig server's reachable address in place of `localhost`. Only one browser owns the controls at a time.
 - **Control recovery.** If the game says the swordsman is controlled in another window, close the previous controlling display or controller. The server reserves its seat for up to 15 seconds after disconnection. An authorized reconnect can reclaim it. Refresh or claim control once the seat is free, then resume the game.
@@ -53,20 +55,28 @@ Use **separate visible browser windows**, place them left to right by screen ID,
 
 ## Play the game
 
-Click **Begin crossing** or press **Enter** in the controlling window. Move through the lookout and defeat both courtyard guards to open the gate. At the shrine, rest to recover health, gain one flask, and establish a retry checkpoint. On the bridge, watch for the captain's amber windup and strike during recovery. Defeat him and walk through the final gate to finish the run.
+Click **Begin crossing** or press **Enter** in the controlling window. Clear the courtyard and rest at the shrine. Defeat the captain on the bridge, fight through Lantern Keep, and sprint-jump the broken summit span before facing the warden. The keep and summit entrances grant checkpoints. Walls and parapets stop movement, and stepping off an exposed ledge causes a fall.
 
 | Input | Action |
 | --- | --- |
 | WASD or arrow keys | Move along and across the route |
+| Shift + movement | Sprint |
 | J or left click | Quick slash |
 | K or right click | Heavy strike, which can stagger the shield guard |
-| Shift | Block while facing the attacker |
-| Space | Dodge |
+| L | Thrust along a narrow line at longer range |
+| I | Crescent slash across a wide arc |
+| H or stationary Shift | Hold to block, or tap when the enemy's arc brightens to parry |
+| Space | Jump |
+| C | Dodge |
 | E | Rest at the shrine when in range |
 | Q | Drink a flask |
 | Esc | Pause or resume |
 
-A frontal quick slash can be deflected by the shield guard. Heavy attacks use more stamina and have a longer commitment. If the swordsman falls after resting at the shrine, retrying resumes from that checkpoint. The controller has a touch movement pad and equivalent action buttons. [Game input](public/crossing/input.js) · [Touch controller](public/crossing/controller/index.html)
+A frontal quick slash can be deflected by the shield guard. Heavy attacks use more stamina and have a longer commitment. A timed parry stops the hit, restores stamina and briefly opens the attacker to a free riposte. Press **J**, left click, or tap **Slash** when the riposte prompt appears. If the swordsman falls after resting at the shrine, retrying resumes from that checkpoint. The controller has a touch movement pad and equivalent action buttons. [Game input](public/crossing/input.js) · [Touch controller](public/crossing/controller/index.html)
+
+**Bellkeeper’s Walk.** After clearing Lantern Keep, follow the violet lanterns toward the foreground and cross the narrow side bridge. Press **E** by the brazier to challenge two fighters. You have 25 seconds. Win to earn a bonus flask and the bellkeeper’s seal. After defeating the Summit Warden, use **E** at the beacon before crossing the exit to signal the villages below and see the alternate ending.
+
+Scouts and the warden can sidestep a committed thrust or heavy strike. A shield guard sees a tired block as an opening for a stronger shield bash. In the trial, one opponent moves to flank while the other commits to a strike. Watch their windups and change attacks when they change position.
 
 ## How the game works
 
@@ -100,10 +110,10 @@ The session progresses through lobby, play, pause, defeat, and victory. If the c
 
 1. Snapshots carry a server session identifier, a run epoch, a tick, and a monotonic timestamp. The browser estimates server time using round-trip probes, favors the lowest-latency recent sample, and applies clock corrections gradually.
 2. Each display keeps up to **48 snapshots** in timestamp order. The buffer handles out-of-order arrivals, rejects duplicate ticks and old epochs, and clears history at a new run epoch. Reconnecting creates a fresh clock estimate and buffer.
-3. Each display targets **estimated server time minus 150 ms**. It interpolates between snapshots that bracket that time. When a usable later sample is missing, or the gap exceeds **350 ms**, it holds the previous known state.
+3. Each display subtracts its mode's presentation delay from the estimated server time and interpolates between snapshots that bracket the result. When a usable later sample is missing, or the gap exceeds **350 ms**, it holds the previous known state.
 4. When the Godot scene is ready, it receives rig configuration through `JavaScriptBridge` and pulls a presentation frame during its render loop. Character motion and camera movement use interpolated state. Attack poses, sparks, and audio cues follow the presented ticks and server events.
 
-The delay gives snapshots time to arrive despite jitter. It also contributes to the time between an input and its visible result. Browser windows still submit frames independently, so two displays can show slightly different moments under load even when they target the same server time. [Clock and snapshot buffer](public/common/snapshot-timeline.js) · [Shared display adapter](public/common/timed-display.js) · [Scene bridge](godot/crossing/arena.gd)
+The 150 ms delay applies to single-screen play and the panorama. Separate multi-screen windows default to a 135 ms buffer, a shared 60 Hz presentation grid, and two recent snapshots in each update to recover from drops. Peer timing can add up to 50 ms to the scheduled presentation target before the frame is rounded to the grid. If a panel stalls or lacks a usable snapshot, the others stay responsive and its seam can temporarily drift. Add `&sync=classic` to every tile to use the original 150 ms interpolation without peer waiting. For installations where seam alignment matters more than controller response, add `&sync=strict` to every tile URL. Strict mode uses a 235 ms buffer and keeps faster panels within 75 ms of a peer's latest reported presentation time while that peer remains active. Hidden, disconnected, or unresponsive panels leave coordination. [Clock and snapshot buffer](public/common/snapshot-timeline.js) · [Wall timing](server/crossing/wall.js)
 
 ### Shared perspective and screen seams
 
@@ -113,13 +123,13 @@ Adjacent slices share a frustum edge. This makes an object crossing the boundary
 
 ### World, characters, and effects
 
-The route is authored as one connected 3D environment with stonework, banners, lamps, shrubs, gates, and a distant painted gorge backdrop. Characters move across the width and depth of a grounded route. The raised perspective camera and the 3D architecture give the game its 2.5D presentation. Guard and captain windups are visible in their poses and effects so the player can respond before a hit resolves. Static stonework and sparks use mesh batches to reduce rendering overhead. [Environment and effects](godot/crossing/visuals.gd) · [Mesh batching](godot/crossing/mesh_batch.gd) · [Art notes](docs/last-crossing.md#art-and-audio)
+The route is authored as one connected 3D environment with stonework, banners, lamps, shrubs, gates, and a distant painted gorge backdrop. Characters move across the width and depth of a grounded route. The raised perspective camera and the 3D architecture give the game its 2.5D presentation. The teal-cloaked swordsman, red scout, shield guard, and gold-crested captain have distinct silhouettes and equipment. Enemy arcs brighten ahead of impact. Quick cuts, overhead strikes, sweeps, and thrusts use different poses, with blade trails and colored sparks for impact and parries. Static stonework and sparks use mesh batches to reduce rendering overhead. [Character equipment](godot/crossing/fighter_gear.gd) · [Character animation](godot/crossing/fighter.gd) · [Art notes](docs/last-crossing.md#art-and-audio)
 
 ## Verification and results
 
 | Check | Recorded result |
 | --- | --- |
-| JavaScript, types, and lint | All 29 JavaScript tests passed. Type checking and targeted ESLint on the new modules passed. Tests cover game rules and timeline behavior. |
+| JavaScript and types | All 41 JavaScript tests passed. Type checking passed. Tests cover gameplay, collision, enemy reactions, the optional trial, and shared wall timing. |
 | Godot projection | All nine camera tile cases passed across one-, three-, and five-screen rigs. |
 | Actual Web gameplay | Hardware-accelerated Chrome on Intel Iris Xe reached victory with one, three, and five browser windows at `scale=0.5`. The walkthrough cleared the courtyard, activated the shrine, defeated the captain, and crossed the gate. Pause and resume also passed. |
 | Network jitter and seams | Multi-window runs used independent snapshot delays and packet loss. In a paused scene, adjoining tiles agreed on the swordsman's projection within **0.001 tile units**. Live timing spot checks showed occasional large offsets in the five-window run. |
@@ -146,6 +156,11 @@ node scripts/test-godot-browser.mjs crossing 1
 node scripts/test-godot-browser.mjs crossing 3
 node scripts/test-godot-browser.mjs crossing 5
 node scripts/test-godot-browser.mjs crossing-resize
+node scripts/test-godot-browser.mjs crossing-wall compare
+node scripts/test-godot-browser.mjs crossing-wall responsiveness
+$env:GODOT_TEST_TRIAL = '1'
+node scripts/test-godot-browser.mjs crossing 1
+Remove-Item Env:GODOT_TEST_TRIAL
 ~~~
 
 The harness starts its own Express server, uses an isolated browser profile, drives the exported game with browser input, and saves captures to the configured output folder. Set `GODOT_TEST_PORT` if the default test port, **43874**, is occupied. Set `GODOT_TEST_SCALE` to `'1'` to measure full-resolution play on your hardware. [Browser harness](scripts/test-godot-browser.mjs) · [RPG playthrough](scripts/test-crossing-flow.mjs) · [Rules tests](tests/crossing-simulation.test.js) · [Timeline tests](tests/crossing-sync.test.js)
@@ -154,6 +169,6 @@ The harness starts its own Express server, uses an isolated browser profile, dri
 
 - **Browser delivery.** Use a WebAssembly and WebGL 2 capable browser. Localhost works for development. For a LAN installation, serve the game and generated assets from a trusted HTTPS origin and forward Socket.IO requests and WebSocket upgrades through that same origin. Open each tile against the same server.
 - **Display geometry.** The implemented rig assumes a flat row of equal panels. Arrange the windows left to right and use matching viewport aspect ratios. Physical bezel compensation and angled-panel calibration remain outside the current implementation.
-- **Timing and performance.** The 150 ms presentation buffer reduces sensitivity to network jitter. Browser scheduling and GPU load still affect when each display renders. Full-resolution five-panel play and physical seam timing require measurements on the target rig.
-- **Current architecture.** The game remains a browser deployment with one Godot canvas per display. A single-canvas panorama spanning several monitors is a possible future browser mode. The current build uses the distributed display mode described above.
-- **Scope.** The game supports one player, one authored route, and an in-memory checkpoint. The controller and display windows participate in the same run.
+- **Timing and performance.** Wall synchronization reduces the lead that a faster panel can take. Browser scheduling, GPU load, and physical scanout still affect what appears at a seam. Full-resolution five-panel play and scanout timing require measurements on the target rig.
+- **Display modes.** A one-window panorama presents the whole view together. The separate-tile mode remains available when the rig uses one browser per panel. Physical monitor scanout timing remains a property of the display hardware.
+- **Scope.** The game supports one player and four connected chapters. Checkpoints live in memory. The controller and display windows participate in the same run.

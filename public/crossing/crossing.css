@@ -52,7 +52,7 @@ button:disabled {
   position: relative;
   overflow: hidden;
   container-type: inline-size;
-  width: min(100vw, 56.25dvh);
+  width: min(100vw, var(--panel-width, 56.25dvh));
 }
 .window-fit .game-panel {
   width: 100vw;
@@ -88,6 +88,36 @@ canvas:focus {
   font:
     700 1rem Georgia,
     serif;
+}
+.panorama .hud {
+  left: 50%;
+  right: auto;
+  translate: -50% 0;
+}
+.combat-cue {
+  color: #a5fbe6;
+  margin: 0.4rem 0 0;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+.story {
+  position: absolute;
+  bottom: 4.4rem;
+  left: 50%;
+  translate: -50% 0;
+  width: min(calc(100% - 1.5rem), 24rem);
+  padding: 0.65rem 0.8rem;
+  margin: 0;
+  background: #181c23ec;
+  border: 1px solid #a38ab1a6;
+  color: #f1e4da;
+  font:
+    0.88rem/1.4 Georgia,
+    serif;
+  pointer-events: none;
+}
+.boss:not([hidden]) ~ .story {
+  bottom: 7.1rem;
 }
 .vital {
   display: grid;

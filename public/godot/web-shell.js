@@ -18,13 +18,15 @@ export function fitPanel(canvas, rig, scale = 1) {
 /** @param {HTMLCanvasElement} canvas */
 export function fitWindow(canvas, scale = 1) {
   function resize() {
-    const width = Math.max(1, Math.round(canvas.clientWidth * scale));
-    const height = Math.max(1, Math.round(canvas.clientHeight * scale));
+    const pixelScale = window.devicePixelRatio * scale;
+    const width = Math.max(1, Math.round(canvas.clientWidth * pixelScale));
+    const height = Math.max(1, Math.round(canvas.clientHeight * pixelScale));
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
+  addEventListener('resize', resize);
   resize();
 }
 
